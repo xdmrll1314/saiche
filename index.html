@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>H5 赛车游戏</title>
+    <link href="https://fonts.googleapis.com/css2?family=Russo+One&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="game-container">
+        <canvas id="gameCanvas"></canvas>
+        <div id="ui-layer">
+            <div id="hud">
+                <div id="score-container" class="hud-panel">
+                    <div id="score">SCORE: 0</div>
+                </div>
+                <div id="opponent-score-container" class="hud-panel" style="display: none;">
+                    <div id="opponent-score" style="color: #ff4444;">OPP: 0</div>
+                </div>
+                <div id="rank-container" class="hud-panel" style="display: none;">
+                    <div id="rank-display" style="font-size: 32px; font-weight: bold; color: #ffd700;">1st</div>
+                </div>
+                <div id="speed-container" class="hud-panel">
+                    <div id="speed-display">0 KM/H</div>
+                </div>
+            </div>
+            <div id="start-screen">
+                <h1>极速赛车</h1>
+                <p>点击屏幕开始游戏</p>
+                <div style="display: flex; gap: 20px;">
+                    <button id="start-btn">单人模式</button>
+                    <button id="multiplayer-btn" style="background: linear-gradient(45deg, #0088ff, #0044cc);">多人对战</button>
+                </div>
+                <p class="instruction">左右点击或滑动控制赛车</p>
+            </div>
+            <div id="waiting-screen" style="display: none;">
+                <h1>匹配中...</h1>
+                <p>正在寻找对手</p>
+                <div class="loader"></div>
+            </div>
+            <div id="game-over-screen" style="display: none;">
+                <h1>游戏结束</h1>
+                <p id="final-score">得分: 0</p>
+                <button id="restart-btn">重新开始</button>
+            </div>
+        </div>
+    </div>
+    <script src="main.js"></script>
+</body>
+</html>
