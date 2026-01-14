@@ -15,6 +15,8 @@ const opponentScoreEl = document.getElementById('opponent-score');
 const opponentScoreContainer = document.getElementById('opponent-score-container');
 const rankContainer = document.getElementById('rank-container');
 const rankDisplay = document.getElementById('rank-display');
+const btnLeft = document.getElementById('btn-left');
+const btnRight = document.getElementById('btn-right');
 
 // 伪随机数生成器 (LCG)
 class LCG {
@@ -414,6 +416,9 @@ function moveLeft() {
     if (state.status !== 'PLAYING') return;
     if (player.lane > 0) {
         player.lane--;
+        vibrate(10); // 短震动反馈
+    } else {
+        vibrate(5); // 边界反馈
     }
 }
 
@@ -421,6 +426,15 @@ function moveRight() {
     if (state.status !== 'PLAYING') return;
     if (player.lane < CONFIG.laneCount - 1) {
         player.lane++;
+        vibrate(10); // 短震动反馈
+    } else {
+        vibrate(5); // 边界反馈
+    }
+}
+
+function vibrate(ms) {
+    if (navigator.vibrate) {
+        navigator.vibrate(ms);
     }
 }
 
@@ -430,27 +444,125 @@ document.addEventListener('keydown', (e) => {
     if (e.key === 'ArrowRight' || e.key === 'd') moveRight();
 });
 
-// 触摸控制
-let touchStartX = 0;
-canvas.addEventListener('touchstart', (e) => {
-    touchStartX = e.touches[0].clientX;
-});
+// --- 优化后的交互逻辑 (拖拽 + 虚拟按键) ---
 
-canvas.addEventListener('touchend', (e) => {
-    const touchEndX = e.changedTouches[0].clientX;
-    const diffX = touchEndX - touchStartX;
+// 1. 拖拽控制
+let isDragging = false;
+let lastLane = 1;
+let dragStartX = 0;
+// 防误触与冷却
+let lastMoveTime = 0;
+const MOVE_COOLDOWN = 120; // ms
+
+function handlePointerDown(e) {
+    if (state.status !== 'PLAYING') return;
     
-    if (Math.abs(diffX) > 30) {
-        // 滑动
-        if (diffX > 0) moveRight();
-        else moveLeft();
-    } else {
-        // 点击
-        const halfWidth = window.innerWidth / 2;
-        if (touchEndX < halfWidth) moveLeft();
-        else moveRight();
+    // 如果点击的是虚拟按键，不触发拖拽逻辑
+    if (e.target.classList.contains('control-btn')) return;
+
+    isDragging = true;
+    dragStartX = e.clientX;
+    lastLane = player.lane;
+}
+
+function handlePointerMove(e) {
+    if (!isDragging || state.status !== 'PLAYING') return;
+    
+    e.preventDefault(); // 防止滚动
+    
+    const now = Date.now();
+    if (now - lastMoveTime < MOVE_COOLDOWN) return;
+
+    // 计算当前触摸点所在的理论车道
+    // 简单的映射：将屏幕宽度分为 laneCount 份
+    // 但为了体验更好，我们使用相对位移 + 滞回
+    
+    const currentX = e.clientX;
+    const diffX = currentX - dragStartX;
+    
+    // 阈值：拖动超过车道宽度的 50% 触发换道
+    const threshold = state.laneWidth * 0.5;
+    
+    if (Math.abs(diffX) > threshold) {
+        if (diffX > 0) {
+            moveRight();
+        } else {
+            moveLeft();
+        }
+        // 重置基准点，支持连续拖动
+        dragStartX = currentX;
+        lastMoveTime = now;
     }
+}
+
+function handlePointerUp(e) {
+    isDragging = false;
+}
+
+// 绑定 Pointer 事件 (兼容鼠标和触摸)
+canvas.addEventListener('pointerdown', handlePointerDown);
+canvas.addEventListener('pointermove', handlePointerMove);
+canvas.addEventListener('pointerup', handlePointerUp);
+canvas.addEventListener('pointercancel', handlePointerUp);
+canvas.addEventListener('pointerleave', handlePointerUp);
+
+// 2. 虚拟按键控制 (支持长按连发)
+let pressTimer = null;
+let repeatTimer = null;
+
+function handleBtnPress(direction) {
+    if (direction === 'left') moveLeft();
+    else moveRight();
+    
+    // 长按连发
+    clearTimeout(pressTimer);
+    clearInterval(repeatTimer);
+    
+    pressTimer = setTimeout(() => {
+        repeatTimer = setInterval(() => {
+            if (direction === 'left') moveLeft();
+            else moveRight();
+        }, 150);
+    }, 300);
+}
+
+function handleBtnRelease() {
+    clearTimeout(pressTimer);
+    clearInterval(repeatTimer);
+}
+
+// 绑定虚拟按键事件
+btnLeft.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handleBtnPress('left');
+    btnLeft.style.transform = 'scale(0.9)';
 });
+btnLeft.addEventListener('pointerup', (e) => {
+    handleBtnRelease();
+    btnLeft.style.transform = 'scale(1)';
+});
+btnLeft.addEventListener('pointerleave', handleBtnRelease);
+
+btnRight.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    handleBtnPress('right');
+    btnRight.style.transform = 'scale(0.9)';
+});
+btnRight.addEventListener('pointerup', (e) => {
+    handleBtnRelease();
+    btnRight.style.transform = 'scale(1)';
+});
+btnRight.addEventListener('pointerleave', handleBtnRelease);
+
+// 移除旧的触摸监听 (如果存在)
+// 之前是:
+/*
+let touchStartX = 0;
+canvas.addEventListener('touchstart', ...);
+canvas.addEventListener('touchend', ...);
+*/
+// 我们不需要它们了，因为 pointer 事件已经接管了。
+// 为了避免冲突，我们确保没有旧代码残留。这里我们直接替换掉原来的代码块。
 
 // 点击开始
 startBtn.addEventListener('click', () => startGame(false));
